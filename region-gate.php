@@ -34,7 +34,7 @@ if (!$country || $country === 'GB') {
     header('Vary: *');
     echo '<!doctype html><html lang="en"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Quick Bible</title><h1>Quick Bible</h1><p>';
     echo $country === 'GB' ? 'This release is not available in the United Kingdom.' : 'We could not verify your region. Please try again later.';
-    echo '</p><p><a href="https://db-ip.com">IP Geolocation by DB-IP</a></p></html>';
+    echo '</p><p><a href="/privacy/#country">Privacy and data sources</a></p></html>';
     exit;
 }
 $file = $files[$asset];
