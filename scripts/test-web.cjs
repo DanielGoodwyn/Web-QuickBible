@@ -38,9 +38,12 @@ async function chooseTranslation(page, name) {
             await page.evaluate(() => goTo(45, 14, 26, true));
             await page.waitForFunction(() => currentBook === 45 && currentVerse === 26);
             assert.equal(await page.locator('#content .verse').count(), 26);
+            await page.evaluate(() => database.ref('users/' + uid).update({ selectedVerses: ['15', '25'] }));
+            await page.waitForFunction(() => document.querySelectorAll('.verse.selected').length === 2);
             await chooseTranslation(page, 'KJV');
             await page.waitForFunction(() => currentVerse === 23);
             assert.equal(await page.locator('#content .verse').count(), 23);
+            assert.deepEqual(await page.evaluate(() => selectedVerses), ['15']);
             await context.setOffline(true);
             await page.reload();
             await page.waitForSelector('#content .verse');

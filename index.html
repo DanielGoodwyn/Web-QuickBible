@@ -2103,6 +2103,7 @@
 				var chapterTextArray = [""];
 				chapterTextArray = [''].concat(chapterVerses(currentBook - 1, currentChapter - 1));
 				numberOfVersesInChapter = chapterTextArray.length - 1;
+                    selectedVerses = validSelection(selectedVerses, numberOfVersesInChapter);
 				var chapterText = "";
 				var verseText = "";
 				versesInCurrentChapter = [""];
@@ -2129,9 +2130,14 @@
 				currentTranslation = translation;
 				xmlBible = bibles[translation];
 				currentVerse = Math.max(1, Math.min(currentVerse, chapterVerses(currentBook - 1, currentChapter - 1).length));
-				database.ref('users/' + uid).update({ currentTranslation: translation, currentVerse });
+				selectedVerses = validSelection(selectedVerses, chapterVerses(currentBook - 1, currentChapter - 1).length);
+				database.ref('users/' + uid).update({ currentTranslation: translation, currentVerse, selectedVerses });
 				closeSettings();
 			}
+            function validSelection(values, count) {
+                const valid = [...new Set(values.filter(value => /^\d+$/.test(value) && Number(value) < count).map(value => String(Number(value))))];
+                return valid.length ? valid : ['x'];
+            }
 			function chapterVerses(book, chapter) {
 				const node = xmlBible[book] && xmlBible[book].getElementsByTagName('c')[chapter];
 				return node ? Array.from(node.getElementsByTagName('v'), verse => verse.innerHTML) : [];
@@ -2299,6 +2305,7 @@
 					var chapterTextArray = [""];
 					chapterTextArray = [''].concat(chapterVerses(book, chapter));
 					numberOfVersesInChapter = chapterTextArray.length - 1;
+                    selectedVerses = validSelection(selectedVerses, numberOfVersesInChapter);
 					if (verse == 200) {
 						verse = parseInt(getRandomNumber(0,numberOfVersesInChapter) );
 					}
