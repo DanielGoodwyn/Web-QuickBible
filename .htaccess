@@ -1,0 +1,14 @@
+# Gate the new release and every KJV delivery on the server.
+RewriteEngine On
+RewriteBase /
+# Retire the approved preview, including its previously installed offline worker.
+RewriteRule ^kjv-review/sw\.js$ retired-review-worker.js [L]
+RewriteRule ^kjv-review(?:/.*)?$ / [R=301,L]
+RewriteRule ^geo(?:/|$) - [F,L]
+RewriteRule ^(index\.html|kjv\.xml|reader-store\.js|sw\.js)?$ region-gate.php?asset=$1 [L]
+
+<IfModule mod_headers.c>
+    <Files "sw.js">
+        Header set Cache-Control "no-cache"
+    </Files>
+</IfModule>

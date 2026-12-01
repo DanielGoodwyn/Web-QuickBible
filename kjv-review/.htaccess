@@ -1,0 +1,4 @@
+# Replace the preview's former country routing with a permanent move to production.
+RewriteEngine On
+RewriteRule ^sw\.js$ /retired-review-worker.js [L]
+RewriteRule ^ / [R=301,L]
