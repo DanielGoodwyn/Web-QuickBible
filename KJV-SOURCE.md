@@ -8,9 +8,9 @@ The upstream project identifies eBible.org/CrossWire's `eng-kjv2006`, the standa
 
 Rebuild with `python3 scripts/import-kjv.py`, using authenticated GitHub CLI access to the pinned source, or pass `--source /path/to/kjv.txt`. The importer rejects different source bytes and invalid or duplicate verse addresses.
 
-`kjv.xml` is generated release data and is not committed to this public repository. Deploy it only behind the country gate or inside mobile packages with the approved store territories. Rebuild the country lookup data with `python3 scripts/import-geo.py`.
+`kjv.xml` is generated release data and is not committed to this public repository. Import it before serving the website or building native packages.
 
-The historic text is public domain in the United States. UK Crown rights are separate. This release must exclude the United Kingdom through an enforced hosting rule before public deployment and through the app stores' distribution territories for mobile releases. A client-side timezone, language, locale or warning is not a territorial restriction.
+The website has no IP-country lookup or geographic blocking. Mobile store distribution excludes the United Kingdom through Apple and Google territory settings.
 
 Source rights information: https://www.ebible.org/find/show.php?id=eng-kjv2006
 

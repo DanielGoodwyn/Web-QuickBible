@@ -1,6 +1,6 @@
 /* Public application files only. Account API responses never enter this cache. */
 const PREFIX = 'quickbible-offline-' + encodeURIComponent(new URL(self.registration.scope).pathname) + '-';
-const CACHE = PREFIX + 'v4';
+const CACHE = PREFIX + 'v5';
 const FILES = ['./', './index.html', './reader-store.js', './web.xml', './kjv.xml', './ref.csv',
     './apple-touch-icon.png', './favicon.ico', './clock.svg', './cog.svg', './copy.svg', './highlighter.svg',
     './left.svg', './lines.svg', './moon.svg', './person.svg', './play.svg', './random.svg', './reference.svg', './right.svg', './sun.svg', './versions.svg',
