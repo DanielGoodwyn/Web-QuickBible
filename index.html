@@ -8,8 +8,9 @@
 		<meta property="og:title" content="Quick Bible" />
 		<meta property="og:description" content="Navigate much more quickly to a passage of the Bible based on a known Scripture Reference (in comparison to apps that have a multi-step navigation process)!" />
 		<link rel="apple-touchIcon" href="apple-touchIcon.png"/>
-		<script src="https://cdn.firebase.com/libs/firebaseui/3.5.2/firebaseui.js"></script>
-		<link type="text/css" rel="stylesheet" href="https://cdn.firebase.com/libs/firebaseui/3.5.2/firebaseui.css" />
+		<script>
+			if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(error => console.warn('Offline storage is waiting.', error));
+		</script>
 		<link href="https://fonts.googleapis.com/css?family=Iceland|Lora|Oswald|Playfair+Display|Poppins|Raleway|Roboto|Satisfy|Source+Code+Pro|Ubuntu&display=swap" rel="stylesheet">
 		<style>
 			body {
@@ -490,9 +491,11 @@
 									<a href="https://quickbible.app/instructions">Instructions</a>
 									<a href="https://quickbible.app/Privacy">Privacy</a>
 									<br>
-									<a target='_blank' href="https://play.google.com/store/apps/details?id=com.quickbible.quickbible">Download Android App</a>
+									<a target='_blank' href="https://quickbible.app/1.apk">Download Android App</a>
 									<a target='_blank' href="https://apps.apple.com/us/app/quick-bible/id1076449737">Download iOS App</a>
 									<a href="https://quickbible.app/QuickBible.app.zip">Download Mac App</a>
+                                    <br><a target="_blank" href="https://github.com/DanielGoodwyn/Web-QuickBible">GitHub Repository</a>
+                                    <br><a href="https://db-ip.com">IP Geolocation by DB-IP</a>
 								</p>
 								<br>
 							</div>
@@ -501,7 +504,7 @@
 									<div id="topLabel">
 										<h3 class="topLabel"><span id="nightMode"><img></span><span id="topLabelBook">Genesis</span> <span id="topLabelChapter">1</span><span id="topLabelColon">:</span><span id="topLabelVerse">1</span> <span id="topLabelType"></span><span id="random"><img src="random.svg"></span></h3>
 									</div>
-									<p id="content"></p>
+									<p id="content">Loading Bible...</p>
 									<div id="bottomLabel">
 										<h3 class="bottomLabel"><span id="leftButton"><img src="left.svg"></span><span id="bottomLabelMode">Verse</span> <span id="bottomLabelNumerator">1</span>/<span id="bottomLabelDenominator">31</span><span id="rightButton"><img src="right.svg"></span></h3>
 									</div>
@@ -540,8 +543,14 @@
 										<button id="settingFullscreen" class="full">Fullscreen</button>
 										<button id="settingFontFamily" class="full">Font Family</button>
 										<button id="settingFontSize" class="full">Font Size</button>
+										<button id="settingTranslation" class="full">Translation: WEB</button>
 										<button id="settingClearHistory" class="full">Clear History</button>
 										<button id="settingClearHighlights" class="full">Clear Highlights</button>
+									</div>
+									<div id="settingsTranslation" class="hide">
+										<h2>Translation</h2>
+										<button id="translationWEB" onclick="setTranslationTo('WEB')" class="full" aria-pressed="true">WEB</button>
+										<button id="translationKJV" onclick="setTranslationTo('KJV')" class="full" aria-pressed="false">KJV</button>
 									</div>
 									<div id="settingsFontFamily" class="hide">
 										<h2>Font Family</h2>
@@ -655,6 +664,7 @@
 			</div>
 		</div>
 		<div id="bridge"></div>
+		<script src="./reader-store.js"></script>
 		<script src="https://www.gstatic.com/firebasejs/7.2.1/firebase-app.js"></script>
 		<script src="https://www.gstatic.com/firebasejs/7.2.1/firebase-auth.js"></script>
 		<script src="https://www.gstatic.com/firebasejs/3.1.0/firebase-database.js"></script>
@@ -671,7 +681,7 @@
 				messagingSenderId: "976670996361",
 				appId: "1:976670996361:web:0d2f4a8c0943e3f30d1358"
 			};
-			firebase.initializeApp(configuration);
+			if (typeof firebase !== 'undefined') firebase.initializeApp(configuration);
 
 			//MARK: Define Elements
 
@@ -684,6 +694,7 @@
 				settings = document.getElementById("settings"),
 				settingsFontFamily = document.getElementById("settingsFontFamily"),
 				settingsFontSize = document.getElementById("settingsFontSize"),
+				settingsTranslation = document.getElementById("settingsTranslation"),
 				content = document.getElementById("content"),
 				nightMode = document.getElementById("nightMode"),
 				random = document.getElementById("random"),
@@ -692,6 +703,7 @@
 				settingFullscreen = document.getElementById("settingFullscreen"),
 				settingFontFamily = document.getElementById("settingFontFamily"),
 				settingFontSize = document.getElementById("settingFontSize"),
+				settingTranslation = document.getElementById("settingTranslation"),
 				settingClearHistory = document.getElementById("settingClearHistory"),
 				settingClearHighlights = document.getElementById("settingClearHighlights"),
 				cancel = document.getElementById("cancel"),
@@ -717,13 +729,15 @@
 
 			//MARK: Define Variables
 
-			var database = firebase.database(),
+			var database = QuickBibleStore.create(typeof firebase !== 'undefined' ? firebase.database() : null),
 				xmlWeb = new XMLHttpRequest(),
 				xmlRef = new XMLHttpRequest(),
-				xmlBible,
+				xmlBible = [],
+				bibles = {},
+				currentTranslation = 'WEB',
 				crossReferencesResponse,
 				crossReferencesString,
-				crossReferences,
+				crossReferences = [],
 				selectedVerses = ["x"],
 				selectedVersesInChapter = [""],
 				formerSelectedVerses,
@@ -732,8 +746,8 @@
 				scriptureHistory = [],
 				scriptureHighlights = [],
 				scriptureReferences = [],
-				uid = "0",
-				currentPage = "profile",
+				uid = database.uid,
+				currentPage = "bible",
 				currentFontFamily = "Poppins-Regular",
 				bottomNavigationMode = "Verse",
 				contentMode = "",
@@ -780,76 +794,64 @@
 
 			//MARK: Import Resources
 
-			xmlWeb.onreadystatechange = () => {
-				if (xmlWeb.readyState == 4 && xmlWeb.status == 200) {
-					const xmlDoc = xmlWeb.responseXML;
-					xmlBible = xmlDoc.getElementsByTagName("book");
-				}
-			};
-			xmlWeb.open("GET", "web.xml", true);
-			xmlWeb.send();
-			xmlRef.open("GET", "./ref.csv", false);
-			xmlRef.onreadystatechange = () => {
-				if(xmlRef.readyState === 4) {
-					if(xmlRef.status === 200 || xmlRef.status == 0) {
-						crossReferencesResponse = xmlRef.responseText;
-						crossReferencesString = crossReferencesResponse + "";
-						crossReferences = crossReferencesString.split(/\r?\n|\r/);
-					}
-				}
-			}
-			xmlRef.send(null);
+            // Load both editions automatically. Subsequent launches use the service-worker cache.
+            Promise.all(['web.xml', 'kjv.xml', 'ref.csv'].map(path =>
+                fetch(path, { cache: 'force-cache' }).then(response => {
+                    if (!response.ok) throw new Error('Unable to load ' + path);
+                    return response.text();
+                })
+            )).then(([web, kjv, refs]) => {
+                for (const [name, text] of [['WEB', web], ['KJV', kjv]]) {
+                    const doc = new DOMParser().parseFromString(text, 'application/xml');
+                    if (doc.querySelector('parsererror') || doc.getElementsByTagName('book').length !== 66) throw new Error('Invalid Bible data');
+                    bibles[name] = doc.getElementsByTagName('book');
+                }
+                crossReferences = refs.split(/\r?\n|\r/);
+                xmlBible = bibles[currentTranslation];
+                locate(currentBook - 1, currentChapter - 1, currentVerse - 1, false);
+            }).catch(error => {
+                content.textContent = 'Unable to load Bible. Please reconnect and reload.';
+                console.error(error);
+            });
 
-			//MARK: Listen to Firebase
-
-			firebase.auth().onAuthStateChanged(user => {
-				try {
-					uid = user.uid;
-				} catch(error) {
-					console.error(error);
-				}
-				if (user && firebase != "0") {
-					userSignedIn = true;
-					uid = user.uid;
-					database.ref("/users/" + uid).on("value", snapshot => {
-						currentPage = snapshot.val().currentPage;
-						setCurrentPage();
-						username = snapshot.val().username;
-						document.getElementById("profileUsername").value = username;
-						email = snapshot.val().email;
-						document.getElementById("profileEmail").value = email;
-						if (currentBook != currentBookValue || currentChapter != currentChapterValue) {
-							shouldClearSelection = true;
-						} else {
-							shouldClearSelection = false;
-						}
-						selectedVerses = snapshot.val().selectedVerses;
-						currentBook = snapshot.val().currentBook;
-						currentChapter = snapshot.val().currentChapter;
-						currentVerse = snapshot.val().currentVerse;
-						bottomNavigationMode = snapshot.val().bottomNavigationMode;
-						currentFontFamily = snapshot.val().currentFontFamily;
-						currentFontSize = snapshot.val().currentFontSize;
-						night = snapshot.val().night;
-						setStyle();
-						locate(currentBook - 1, currentChapter - 1, currentVerse - 1, false);
-						currentBookValue = currentBook;
-						currentChapterValue = currentChapter;
-						blurProfile();
-					});
-					profileUpdate.classList.remove("gray");
-					profileNightMode.classList.remove("gray");
-					profileGoToBible.classList.remove("gray");
-				} else {
-					userSignedIn = false;
-					document.getElementById("profileUsername").value = "";
-					document.getElementById("profileEmail").value = "";
-					document.getElementById("profilePassword").value = "";
-					profileUpdate.classList.add("gray");
-					profileNightMode.classList.add("gray");
-					profileGoToBible.classList.add("gray");
-				}
-			});
+            // Read from local state immediately. Cloud updates are optional.
+            function observeReader() {
+                database.ref('/users/' + uid).on('value', snapshot => {
+                    const state = snapshot.val();
+                    currentPage = state.currentPage;
+                    setCurrentPage();
+                    profileUsername.value = state.username || '';
+                    profileEmail.value = state.email || '';
+                    shouldClearSelection = currentBook != state.currentBook || currentChapter != state.currentChapter;
+                    selectedVerses = state.selectedVerses || ['x'];
+                    currentBook = state.currentBook;
+                    currentChapter = state.currentChapter;
+                    currentVerse = state.currentVerse;
+                    bottomNavigationMode = state.bottomNavigationMode;
+                    currentFontFamily = state.currentFontFamily;
+                    currentFontSize = state.currentFontSize;
+                    night = state.night;
+                    currentTranslation = state.currentTranslation === 'KJV' ? 'KJV' : 'WEB';
+                    xmlBible = bibles[currentTranslation] || [];
+                    settingTranslation.textContent = 'Translation: ' + currentTranslation;
+                    document.getElementById('translationWEB').setAttribute('aria-pressed', currentTranslation === 'WEB');
+                    document.getElementById('translationKJV').setAttribute('aria-pressed', currentTranslation === 'KJV');
+                    setStyle();
+                    locate(currentBook - 1, currentChapter - 1, currentVerse - 1, false);
+                    currentBookValue = currentBook;
+                    currentChapterValue = currentChapter;
+                    blurProfile();
+                });
+            }
+            observeReader();
+            if (typeof firebase !== 'undefined') firebase.auth().onAuthStateChanged(user => {
+                userSignedIn = !!user;
+                database.connect(user ? user.uid : null);
+                uid = database.uid;
+                observeReader();
+                profileUpdate.classList.toggle('gray', !userSignedIn);
+                profilePassword.value = '';
+            });
 
 			//MARK: Launch
 
@@ -899,21 +901,16 @@
 					alert("please type email");
 				}
 			})
-			profileGoToBible.addEventListener("click", e => {
-				if (userSignedIn) {
-					currentPage = "bible";
-					database.ref("users/" + uid).update( {
-						currentPage: currentPage
-					});
-					setCurrentPage();
-				} else {
-					alert("No user is signed in");
-				}
-			})
+            profileGoToBible.addEventListener('click', () => {
+                currentPage = 'bible';
+                database.ref('users/' + uid).update({ currentPage });
+                setCurrentPage();
+            });
 
 			//MARK: Profile - Functions
 
 			function signIn() {
+				if (typeof firebase === 'undefined' || !navigator.onLine) { alert('Please connect to sign in. You can keep reading offline.'); return; }
 				const email = profileEmail.value;
 				const pass = profilePassword.value;
 				const auth = firebase.auth();
@@ -944,6 +941,7 @@
 				}
 			}
 			function signUp() {
+				if (typeof firebase === 'undefined' || !navigator.onLine) { alert('Please connect to create an account. You can keep reading offline.'); return; }
 				const username = profileUsername.value;
 				const email = profileEmail.value;
 				const pass = profilePassword.value;
@@ -2001,6 +1999,11 @@
 				settings.classList.add("hide");
 				settingsFontFamily.classList.remove("hide");
 			})
+			settingTranslation.addEventListener('click', () => {
+				shouldCloseMenu = false;
+				settings.classList.add('hide');
+				settingsTranslation.classList.remove('hide');
+			});
 			settingFontSize.addEventListener("click", e => {
 				shouldCloseMenu = false;
 				settings.classList.add("hide");
@@ -2058,6 +2061,7 @@
 			}
 			function closeSettings() {
 				settings.classList.add("hide");
+				settingsTranslation.classList.add('hide');
 				settingsFontSize.classList.add("hide");
 				settingsFontFamily.classList.add("hide");
 				mainBackground.style.display = "table";
@@ -2067,9 +2071,7 @@
 			function setFullscreen() {
 				shouldCloseMenu = false;
 				var chapterTextArray = [""];
-				if (xmlBible[currentBook - 1] === undefined) {} else {
-					chapterTextArray = xmlBible[currentBook - 1].childNodes[( (currentChapter - 1 ) * 2 ) + 3].innerHTML.split("<v>");
-				}
+				chapterTextArray = [''].concat(chapterVerses(currentBook - 1, currentChapter - 1));
 				numberOfVersesInChapter = chapterTextArray.length - 1;
 				var chapterText = "";
 				var verseText = "";
@@ -2091,6 +2093,18 @@
 					currentFontFamily: fontFamily
 				});
 				closeSettings();
+			}
+			function setTranslationTo(translation) {
+				if (!bibles[translation]) return;
+				currentTranslation = translation;
+				xmlBible = bibles[translation];
+				currentVerse = Math.max(1, Math.min(currentVerse, chapterVerses(currentBook - 1, currentChapter - 1).length));
+				database.ref('users/' + uid).update({ currentTranslation: translation, currentVerse });
+				closeSettings();
+			}
+			function chapterVerses(book, chapter) {
+				const node = xmlBible[book] && xmlBible[book].getElementsByTagName('c')[chapter];
+				return node ? Array.from(node.getElementsByTagName('v'), verse => verse.innerHTML) : [];
 			}
 			function setFontSizeTo(fontSize) {
 				database.ref("users/" + uid).update( {
@@ -2233,6 +2247,7 @@
 			//MARK: Bible - Location
 
 			function locate(book, chapter, verse, store) {
+				if (!xmlBible[book]) return;
 				book = parseInt(book);
 				chapter = parseInt(chapter);
 				verse = parseInt(verse);
@@ -2252,16 +2267,13 @@
 						shouldClearSelection = false;
 					}
 					var chapterTextArray = [""];
-					if (xmlBible[book] === undefined) {} else {
-						if (chapterTextArray = xmlBible[book].childNodes[(chapter * 2 ) + 3] != null) {
-							chapterTextArray = xmlBible[book].childNodes[(chapter * 2 ) + 3].innerHTML.split("<v>");
-						}
-					}
+					chapterTextArray = [''].concat(chapterVerses(book, chapter));
 					numberOfVersesInChapter = chapterTextArray.length - 1;
 					if (verse == 200) {
-						verse = parseInt(getRandomNumber(1,numberOfVersesInChapter) );
-						currentVerse = verse;
+						verse = parseInt(getRandomNumber(0,numberOfVersesInChapter) );
 					}
+					verse = Math.max(0, Math.min(verse, numberOfVersesInChapter - 1));
+					currentVerse = verse + 1;
 					if (store) {
 						storeLocation();
 					}

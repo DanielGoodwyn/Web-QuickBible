@@ -1,0 +1,5 @@
+# Generated release data is delivered through the site's country gate.
+/kjv.xml
+/geo/dbip-country-lite.mmdb
+__pycache__/
+.DS_Store

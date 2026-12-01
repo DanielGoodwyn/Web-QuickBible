@@ -1,0 +1,11 @@
+# Same delivery gate as production, under the isolated review URL.
+RewriteEngine On
+RewriteBase /kjv-review/
+RewriteRule ^geo(?:/|$) - [F,L]
+RewriteRule ^(index\.html|kjv\.xml|reader-store\.js|sw\.js)?$ region-gate.php?asset=$1 [L]
+
+<IfModule mod_headers.c>
+    <Files "sw.js">
+        Header set Cache-Control "no-cache"
+    </Files>
+</IfModule>
