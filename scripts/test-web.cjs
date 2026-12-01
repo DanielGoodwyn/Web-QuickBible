@@ -22,9 +22,13 @@ async function chooseTranslation(page, name) {
     try {
         for (const viewport of [{ width: 1280, height: 900 }, { width: 390, height: 844 }]) {
             const context = await browser.newContext({ viewport });
+            if (process.env.QUICKBIBLE_BLOCK_FIREBASE) {
+                const pattern = process.env.QUICKBIBLE_BLOCK_FIREBASE === 'database' ? '**/firebase-database.js' : '**/firebasejs/**';
+                await context.route(pattern, route => route.abort());
+            }
             const page = await context.newPage(); const errors = [];
             page.on('pageerror', error => errors.push(error.message));
-            await page.goto(url);
+            await page.goto(url, { waitUntil: 'domcontentloaded' });
             await page.waitForSelector('#content .verse');
             await page.waitForFunction(() => navigator.serviceWorker.controller !== null, null, { timeout: 30000 });
             assert.match(await page.locator('#content .verse').first().innerText(), /God created the heavens and the earth/);
@@ -54,7 +58,7 @@ async function chooseTranslation(page, name) {
             await page.waitForFunction(() => document.body.classList.contains('Lora-Regular'));
             assert.equal(await page.evaluate(() => currentTranslation), 'KJV');
             assert.deepEqual(errors, []);
-            console.log(JSON.stringify({ viewport, passed: ['WEB and KJV through Settings', 'translation verse counts', 'offline reload and navigation', 'offline translation switching', 'font independent of translation'], pageErrors: errors }));
+            console.log(JSON.stringify({ viewport, blockedFirebase: process.env.QUICKBIBLE_BLOCK_FIREBASE || false, passed: ['WEB and KJV through Settings', 'translation verse counts', 'offline reload and navigation', 'offline translation switching', 'font independent of translation'], pageErrors: errors }));
             await context.close();
         }
     } finally { await browser.close(); }

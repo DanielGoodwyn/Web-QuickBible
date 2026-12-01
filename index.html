@@ -665,9 +665,6 @@
 		</div>
 		<div id="bridge"></div>
 		<script src="./reader-store.js"></script>
-		<script src="https://www.gstatic.com/firebasejs/7.2.1/firebase-app.js"></script>
-		<script src="https://www.gstatic.com/firebasejs/7.2.1/firebase-auth.js"></script>
-		<script src="https://www.gstatic.com/firebasejs/3.1.0/firebase-database.js"></script>
 		<script>
 
 			//MARK: Launch Firebase
@@ -681,7 +678,7 @@
 				messagingSenderId: "976670996361",
 				appId: "1:976670996361:web:0d2f4a8c0943e3f30d1358"
 			};
-			if (typeof firebase !== 'undefined') firebase.initializeApp(configuration);
+
 
 			//MARK: Define Elements
 
@@ -729,7 +726,7 @@
 
 			//MARK: Define Variables
 
-			var database = QuickBibleStore.create(typeof firebase !== 'undefined' ? firebase.database() : null),
+			var database = QuickBibleStore.create(null),
 				xmlWeb = new XMLHttpRequest(),
 				xmlRef = new XMLHttpRequest(),
 				xmlBible = [],
@@ -844,7 +841,33 @@
                 });
             }
             observeReader();
-            if (typeof firebase !== 'undefined') firebase.auth().onAuthStateChanged(user => {
+            let cloudStarting = false, cloudStarted = false;
+            function cloudReady() {
+                return typeof firebase !== 'undefined' && typeof firebase.auth === 'function' &&
+                    typeof firebase.database === 'function' && firebase.apps.length > 0;
+            }
+            async function startCloud() {
+                if (cloudStarting || cloudStarted || !navigator.onLine) return;
+                cloudStarting = true;
+                try {
+                    const scripts = [
+                        ['https://www.gstatic.com/firebasejs/7.2.1/firebase-app.js', () => typeof firebase !== 'undefined'],
+                        ['https://www.gstatic.com/firebasejs/7.2.1/firebase-auth.js', () => typeof firebase.auth === 'function'],
+                        ['https://www.gstatic.com/firebasejs/3.1.0/firebase-database.js', () => typeof firebase.database === 'function']
+                    ];
+                    for (const [url, loaded] of scripts) {
+                        if (loaded()) continue;
+                        await new Promise((resolve, reject) => {
+                            const script = document.createElement('script');
+                            script.src = url; script.async = true;
+                            script.onload = resolve;
+                            script.onerror = () => { script.remove(); reject(new Error('Account service unavailable')); };
+                            document.head.appendChild(script);
+                        });
+                    }
+                    if (!firebase.apps.length) firebase.initializeApp(configuration);
+                    database.attachCloud(firebase.database());
+                    firebase.auth().onAuthStateChanged(user => {
                 userSignedIn = !!user;
                 database.connect(user ? user.uid : null);
                 uid = database.uid;
@@ -852,6 +875,12 @@
                 profileUpdate.classList.toggle('gray', !userSignedIn);
                 profilePassword.value = '';
             });
+                    cloudStarted = true;
+                } catch (_) { console.warn('Quick Bible is using saved reader state.'); }
+                finally { cloudStarting = false; }
+            }
+            startCloud();
+            window.addEventListener('online', startCloud);
 
 			//MARK: Launch
 
@@ -889,6 +918,7 @@
 				toggleNight();
 			})
 			profileResetPassword.addEventListener("click", e => {
+                if (!cloudReady() || !navigator.onLine) { alert('Please connect to reset your password. You can keep reading offline.'); return; }
 				const email = profileEmail.value;
 				if ( (email != "") ) {
 					const auth = firebase.auth();
@@ -910,7 +940,7 @@
 			//MARK: Profile - Functions
 
 			function signIn() {
-				if (typeof firebase === 'undefined' || !navigator.onLine) { alert('Please connect to sign in. You can keep reading offline.'); return; }
+				if (!cloudReady() || !navigator.onLine) { alert('Please connect to sign in. You can keep reading offline.'); return; }
 				const email = profileEmail.value;
 				const pass = profilePassword.value;
 				const auth = firebase.auth();
@@ -941,7 +971,7 @@
 				}
 			}
 			function signUp() {
-				if (typeof firebase === 'undefined' || !navigator.onLine) { alert('Please connect to create an account. You can keep reading offline.'); return; }
+				if (!cloudReady() || !navigator.onLine) { alert('Please connect to create an account. You can keep reading offline.'); return; }
 				const username = profileUsername.value;
 				const email = profileEmail.value;
 				const pass = profilePassword.value;

@@ -66,6 +66,7 @@
         }
         const api = {
             get uid() { return uid; },
+            attachCloud(nextCloud) { cloud = nextCloud; },
             connect(userId) {
                 if (remote && remoteCallback) remote.off('value', remoteCallback);
                 generation++; flushing = false; remote = null;
